@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="แจ้งซ่อม">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ระบบแจ้งซ่อม</title>
 <style>
@@ -46,6 +47,13 @@
   .login-sub{color:rgba(255,255,255,0.8);font-size:13px;margin-bottom:32px;text-align:center}
   .login-card{background:white;border-radius:20px;padding:24px;width:100%;max-width:380px}
   .login-card h2{font-size:16px;margin-bottom:16px;color:#212121}
+  .link-btn{font-size:13px;color:var(--primary);text-decoration:none;font-weight:600}
+  .pw-wrap{position:relative}
+  .pw-wrap input{padding-right:46px}
+  .pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:transparent;
+          display:flex;align-items:center;justify-content:center;cursor:pointer;color:#9E9E9E;border-radius:8px}
+  .pw-eye:hover,.pw-eye[aria-pressed="true"]{color:var(--primary)}
+  .pw-eye svg{width:22px;height:22px}
 
   /* ── App Shell ── */
   #appScreen{background:#F5F5F5;padding-bottom:64px;flex:1;overflow-y:auto;}
@@ -157,7 +165,7 @@
   .btn-danger{background:var(--danger);color:white}
 
   /* ── Toast ── */
-  .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#323232;color:white;padding:12px 20px;border-radius:10px;font-size:13px;z-index:300;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap;max-width:440px;text-align:center}
+  .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#323232;color:white;padding:12px 20px;border-radius:10px;font-size:13px;z-index:300;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:normal;width:max-content;max-width:min(440px,90vw);text-align:center;word-break:break-word}
   .toast.show{opacity:1}
 
   /* ── Misc ── */
@@ -187,16 +195,22 @@
 
 <!-- ═══════════════════ LOGIN ═══════════════════ -->
 <div id="loginScreen" class="screen active">
-  <img src="icon-192.png" class="login-logo" alt="logo" onerror="this.style.display='none'">
+  <img src="data:image/webp;base64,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" class="login-logo" alt="ระบบแจ้งซ่อม" width="140" height="140"
+       onerror="if(!this.dataset.f){this.dataset.f=1;this.src='icon-192.png'}else{this.style.display='none'}">
   <div class="login-title">ระบบแจ้งซ่อม</div>
   <div class="login-sub">คณะสัตวแพทยศาสตร์ จุฬาลงกรณ์มหาวิทยาลัย</div>
   <div class="login-card">
     <h2>เข้าสู่ระบบ</h2>
     <div class="form-group">
-      <input type="text" id="loginUser" placeholder="Username" autocomplete="username">
+      <input type="text" id="loginUser" placeholder="Username" autocomplete="username" autocapitalize="off"
+             onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
     </div>
     <div class="form-group">
-      <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password">
+      <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div style="text-align:right;margin:-6px 0 12px">
+      <a href="#" class="link-btn" onclick="event.preventDefault();openForgot()">ลืมรหัสผ่าน?</a>
     </div>
     <button class="btn btn-primary" id="loginBtn" onclick="doLogin()">เข้าสู่ระบบ</button>
     <div style="text-align:center;margin-top:14px;font-size:13px;color:var(--gray)">ยังไม่มีบัญชี?</div>
@@ -228,6 +242,47 @@
     <div class="form-group"><label class="form-label">หัวหน้าหน่วยงาน</label>
       <input type="text" id="regSupervisor" placeholder="ชื่อหัวหน้า"></div>
     <button class="btn btn-primary" onclick="doRegister()">ลงทะเบียน</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ FORGOT PASSWORD ═══════════════════ -->
+<div id="forgotScreen" class="screen" style="background:white;min-height:100vh;padding:0">
+  <div class="topbar">
+    <span onclick="showScreen('loginScreen')" style="cursor:pointer;font-size:20px">←</span>
+    <span class="topbar-title">ลืมรหัสผ่าน</span>
+  </div>
+  <div style="padding:16px">
+    <p style="font-size:14px;color:#616161;margin-bottom:16px;line-height:1.6">
+      กรอก Username หรือ Email ที่ลงทะเบียนไว้ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ไปที่อีเมลของบัญชีนั้น (ลิงก์ใช้ได้ 1 ชั่วโมง)
+    </p>
+    <div class="form-group"><label class="form-label">Username หรือ Email</label>
+      <input type="text" id="forgotId" placeholder="เช่น somchai หรือ somchai@chula.ac.th" autocapitalize="off"
+             onkeydown="if(event.key==='Enter')doForgot()"></div>
+    <button class="btn btn-primary" id="forgotBtn" onclick="doForgot()">ส่งลิงก์ตั้งรหัสผ่านใหม่</button>
+    <div id="forgotDone" style="display:none;margin-top:16px;background:#E8F5E9;color:#2E7D32;border-radius:10px;padding:14px;font-size:14px;line-height:1.6"></div>
+    <p style="font-size:12px;color:#9E9E9E;margin-top:20px;line-height:1.6">
+      ถ้าบัญชีไม่มีอีเมล หรือไม่ได้รับอีเมล กรุณาติดต่อฝ่ายกายภาพฯ โทร 02-218-9788
+    </p>
+  </div>
+</div>
+
+<!-- ═══════════════════ RESET PASSWORD (จากลิงก์ในอีเมล) ═══════════════════ -->
+<div id="resetScreen" class="screen" style="background:white;min-height:100vh;padding:0">
+  <div class="topbar">
+    <span onclick="leaveReset()" style="cursor:pointer;font-size:20px">←</span>
+    <span class="topbar-title">ตั้งรหัสผ่านใหม่</span>
+  </div>
+  <div style="padding:16px">
+    <p id="resetInfo" style="font-size:14px;color:#616161;margin-bottom:16px">กำลังตรวจสอบลิงก์...</p>
+    <div id="resetForm" style="display:none">
+      <div class="form-group"><label class="form-label">รหัสผ่านใหม่ <span class="req">*</span></label>
+        <input type="password" id="resetPass" placeholder="อย่างน้อย 6 ตัว" autocomplete="new-password"></div>
+      <div class="form-group"><label class="form-label">ยืนยันรหัสผ่านใหม่ <span class="req">*</span></label>
+        <input type="password" id="resetPass2" placeholder="พิมพ์อีกครั้ง" autocomplete="new-password"
+               onkeydown="if(event.key==='Enter')doReset()"></div>
+      <button class="btn btn-primary" onclick="doReset()">บันทึกรหัสผ่านใหม่</button>
+    </div>
+    <button class="btn btn-outline" id="resetBack" style="display:none;margin-top:10px" onclick="leaveReset()">กลับไปหน้าเข้าสู่ระบบ</button>
   </div>
 </div>
 
@@ -439,14 +494,19 @@
 </div>
 <script>
 // ════════════════════════════════════════════
-//  CONFIG — ใส่ Script URL ของคุณที่นี่
+//  CONFIG — API อยู่บน server เดียวกับหน้าเว็บ
 // ════════════════════════════════════════════
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwzyM7or5NEUdpLmjJLAEc_62szYTasaTraKmxzw-gqytMn_iMBA0sOizF0Bxe25iNy/exec';
+// หน้าแอปเปิดได้ทั้งจาก server คณะ และจากลิงก์เดิมบน GitHub Pages — ข้อมูลไปเก็บที่ server คณะเสมอ
+const SERVER_URL = 'https://www.fac.vet.chula.ac.th/repair/';
+// เปิดจาก GitHub Pages → ส่งไป server คณะ, เปิดจาก server คณะเอง (มีหรือไม่มี www, http/https) → ใช้ api.php ข้าง ๆ
+const API_URL = /\.github\.io$/i.test(location.hostname) ? SERVER_URL + 'api.php' : 'api.php';
+const STORE_KEY = 'repairSession';
 
 // ════════════════════════════════════════════
 //  State
 // ════════════════════════════════════════════
 let currentUser = null;
+let authToken   = null;
 let repairs     = [];
 let historyMode = 'all';
 
@@ -455,128 +515,155 @@ let historyMode = 'all';
 // ════════════════════════════════════════════
 window.addEventListener('load', () => {
   if ('serviceWorker' in navigator)
-    navigator.serviceWorker.register('sw.js');
+    navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  try {
-    const saved = localStorage.getItem('repairUser');
-    if (saved) {
-      const user = JSON.parse(saved);
-      if (user && user.username) {
-        // ถ้าไม่มี password เก็บไว้ → บังคับ Login ใหม่
-        if (!user.password) {
-          localStorage.removeItem('repairUser');
-          showScreen('loginScreen');
-          toast('กรุณา Login ใหม่เพื่ออัพเดทข้อมูล');
-          return;
-        }
-        currentUser = user;
-        enterApp();
-        return;
-      }
-    }
-  } catch(e) {
-    localStorage.removeItem('repairUser');
+  // ลบข้อมูลระบบเดิม (ที่เคยเก็บรหัสผ่านไว้ในเครื่อง)
+  try { localStorage.removeItem('repairUser'); } catch(e) {}
+
+  setupPasswordEyes();
+
+  // เปิดจากลิงก์ "ตั้งรหัสผ่านใหม่" ในอีเมล
+  const resetToken = new URLSearchParams(location.search).get('reset');
+  if (resetToken) {
+    history.replaceState(null, '', location.pathname);   // เอา token ออกจากแถบที่อยู่
+    openReset(resetToken);
+    return;
   }
 
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && saved.token && saved.user) {
+      authToken = saved.token;
+      currentUser = saved.user;
+      enterApp();
+      return;
+    }
+  } catch(e) {
+    try { localStorage.removeItem(STORE_KEY); } catch(_) {}
+  }
   showScreen('loginScreen');
 });
+
+function saveSession() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ token: authToken, user: currentUser })); } catch(e) {}
+}
+
 // ════════════════════════════════════════════
 //  API
 // ════════════════════════════════════════════
 async function api(payload) {
-  const res = await fetch(SCRIPT_URL, {
+  // ส่ง token ไปในเนื้อข้อมูล และใช้ text/plain เพื่อให้เรียกข้ามเว็บ (GitHub → server คณะ) ได้โดยไม่ต้องผ่าน preflight
+  if (authToken) payload = { ...payload, token: authToken };
+  const res = await fetch(API_URL, {
     method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body: JSON.stringify(payload)
   });
-  return res.json();
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch(e) {
+    // แสดงสาเหตุจริง เพื่อให้แก้ปัญหาได้ง่าย (เช่น HTTP 500 / 403 / 404)
+    const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    throw new Error('HTTP ' + res.status + (snippet ? ': ' + snippet : ''));
+  }
+  if (res.status >= 500 && data && data.message) throw new Error('HTTP ' + res.status + ': ' + data.message);
+  if (res.status === 401 && payload.action !== 'login') {
+    forceLogout(data.message || 'กรุณาเข้าสู่ระบบใหม่');
+    throw new Error('unauthorized');
+  }
+  return data;
 }
 
 // ════════════════════════════════════════════
 //  Auth
 // ════════════════════════════════════════════
 async function doLogin() {
-  const u = v('loginUser'), p = v('loginPass');
+  const u = v('loginUser'), p = document.getElementById('loginPass').value;
   if (!u || !p) return toast('กรุณากรอก Username และ Password');
   showLoading('กำลังเข้าสู่ระบบ...');
   try {
     const r = await api({ action:'login', username:u, password:p });
     if (r.success) {
-      currentUser = { ...r.user, password: p }; // บันทึก password ไว้ด้วย
-      localStorage.setItem('repairUser', JSON.stringify(currentUser));
+      authToken = r.token;
+      currentUser = r.user;
+      saveSession();
+      set('loginPass', '');
       enterApp();
     } else {
       toast(r.message || 'เข้าสู่ระบบไม่สำเร็จ');
     }
-  } catch(e) { toast('เชื่อมต่อไม่ได้ กรุณาตรวจสอบ URL'); }
+  } catch(e) { toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
 async function doRegister() {
   const name  = v('regName'),  user = v('regUser'),
-        pass  = v('regPass'),  pass2= v('regPass2'),
+        pass  = document.getElementById('regPass').value,
+        pass2 = document.getElementById('regPass2').value,
         email = v('regEmail'), dept = v('regDept'),
         phone = v('regPhone'), sup  = v('regSupervisor');
   if (!name||!user||!pass||!dept||!phone) return toast('กรุณากรอกข้อมูลที่จำเป็น');
-  if (user.length < 4) return toast('Username ต้องมีอย่างน้อย 4 ตัว');
+  if (!/^[A-Za-z0-9._-]{4,}$/.test(user)) return toast('Username ใช้ภาษาอังกฤษ/ตัวเลข อย่างน้อย 4 ตัว');
   if (pass.length < 6) return toast('Password ต้องมีอย่างน้อย 6 ตัว');
   if (pass !== pass2)  return toast('Password ไม่ตรงกัน');
   showLoading('กำลังลงทะเบียน...');
   try {
-    const r = await api({ action:'register', reporter_name:name, username:user,
-      password:pass, email, location:dept, phone, supervisor:sup });
-    if (r.success) { toast('ลงทะเบียนสำเร็จ! กรุณา Login'); showScreen('loginScreen'); }
+    const r = await api({ action:'register', fullname:name, username:user,
+      password:pass, email, department:dept, phone, supervisor:sup });
+    if (r.success) {
+      toast('ลงทะเบียนสำเร็จ! กรุณา Login');
+      ['regName','regUser','regPass','regPass2','regEmail','regDept','regPhone','regSupervisor'].forEach(id => set(id,''));
+      set('loginUser', user);
+      showScreen('loginScreen');
+    }
     else toast(r.message || 'ลงทะเบียนไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
 function doLogout() {
-  localStorage.removeItem('repairUser');
-  currentUser = null; repairs = [];
-  closeModal('logoutModal');
-  showScreen('loginScreen');
-  set('loginUser',''); set('loginPass','');
+  if (authToken) api({ action:'logout' }).catch(() => {});
+  forceLogout();
 }
+
+function forceLogout(msg) {
+  try { localStorage.removeItem(STORE_KEY); } catch(e) {}
+  currentUser = null; authToken = null; repairs = [];
+  closeModal('logoutModal'); closeModal('detailModal'); closeModal('editModal');
+  showScreen('loginScreen');
+  set('loginPass','');
+  if (msg) toast(msg);
+}
+
 function prefillReport() {
   const u = currentUser;
   set('rName',       u.fullname   || '');
   set('rPhone',      u.phone      || '');
   set('rSupervisor', u.supervisor || '');
 }
+
 // ════════════════════════════════════════════
 //  App
 // ════════════════════════════════════════════
+function renderUserInfo() {
+  const u = currentUser;
+  setTextContent('homeName', u.fullname || u.username || '');
+  setTextContent('homeDept', u.department || '');
+  setTextContent('topbarUser', u.fullname || u.username || '');
+}
+
 function enterApp() {
   showScreen('appScreen');
-  document.getElementById('bottomNav').style.display = 'flex';
-  const u = currentUser;
-
-  // ดึงข้อมูล user ใหม่เฉพาะเมื่อมี password เท่านั้น
-  if (u.username && u.password) {
-    api({ action: 'login', username: u.username, password: u.password })
-      .then(r => {
-        if (r.success) {
-          currentUser = { ...r.user, password: u.password };
-          localStorage.setItem('repairUser', JSON.stringify(currentUser));
-          const nameEl = document.getElementById('homeName');
-          if (nameEl) nameEl.textContent = currentUser.fullname || currentUser.username || '';
-          set('homeDept', currentUser.department || '');
-          const topbarUser = document.getElementById('topbarUser');
-          if (topbarUser) topbarUser.textContent = currentUser.fullname || currentUser.username || '';
-          prefillReport();
-        }
-      }).catch(e => console.log('refresh user error:', e));
-  }
-
-  // แสดงข้อมูลเดิมไปก่อนระหว่างรอ
-  const nameEl = document.getElementById('homeName');
-  if (nameEl) nameEl.textContent = u.fullname || u.username || '';
-  set('homeDept', u.department || '');
-  const topbarUser = document.getElementById('topbarUser');
-  if (topbarUser) topbarUser.textContent = u.fullname || u.username || '';
-
+  goPage('home');
+  renderUserInfo();
   prefillReport();
   loadRepairs();
+
+  // ดึงข้อมูลผู้ใช้ล่าสุดจาก server
+  api({ action:'me' }).then(r => {
+    if (r.success) { currentUser = r.user; saveSession(); renderUserInfo(); prefillReport(); }
+  }).catch(() => {});
 }
 
 // ════════════════════════════════════════════
@@ -592,15 +679,16 @@ async function doSubmit() {
   if (!cat)      return toast('กรุณาเลือกรายการ');
   if (!desc)     return toast('กรุณากรอกรายละเอียด');
 
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
   showLoading('กำลังส่งการแจ้งซ่อม...');
-  let imageBase64 = null;
-  const imgFile = document.getElementById('rImage').files[0];
-  if (imgFile) {
-    imageBase64 = await toBase64(imgFile);
-    document.getElementById('loadingText').textContent = 'กำลังอัพโหลดรูป...';
-  }
-
   try {
+    let image = null;
+    const imgFile = document.getElementById('rImage').files[0];
+    if (imgFile) {
+      document.getElementById('loadingText').textContent = 'กำลังอัพโหลดรูป...';
+      image = await resizeImage(imgFile);
+    }
     const r = await api({
       action: 'submitRepair',
       reporter_name: name,
@@ -609,15 +697,15 @@ async function doSubmit() {
       department: currentUser.department || '',
       building, location: loc, category: cat,
       description: desc,
-      image_url: imageBase64
+      image
     });
+    hideLoading();
     if (r.success) {
-      showConfirm('✅ แจ้งซ่อมสำเร็จ!', `รหัส: ${r.repair_id}\n\nระบบจะส่ง Email และแจ้งเตือน LINE ทันที`, () => {
-        clearReport(); loadRepairs(); openRepairList('pending');
-      });
+      showConfirm('✅ แจ้งซ่อมสำเร็จ!', `รหัส: ${r.repair_id}\n\nระบบจะส่ง Email และแจ้งเตือน LINE ทันที`, () => {});
+      clearReport(); await loadRepairs(); openRepairList('pending');
     } else toast(r.message || 'แจ้งซ่อมไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
-  hideLoading();
+  } catch(e) { hideLoading(); if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
+  btn.disabled = false;
 }
 
 function clearReport() {
@@ -631,13 +719,7 @@ function clearReport() {
 // ════════════════════════════════════════════
 async function loadRepairs() {
   try {
-    const r = await api({
-      action: 'getRepairs',
-      username: currentUser.username,
-      role: currentUser.role,
-      email: currentUser.email || '',
-      reporter_name: currentUser.fullname || ''
-    });
+    const r = await api({ action: 'getRepairs' });
     if (r.success) {
       repairs = r.repairs || [];
       renderHistory();
@@ -648,17 +730,16 @@ async function loadRepairs() {
 }
 
 function updateStats() {
-  setText('statWait',     repairs.filter(r=>r.status==='รอดำเนินการ').length);
-  setText('statProgress', repairs.filter(r=>r.status==='กำลังดำเนินการ').length);
-  setText('statDone',     repairs.filter(r=>r.status==='เสร็จสิ้น').length);
-  setText('statTotal',    repairs.length);
+  setTextContent('statWait',     repairs.filter(r=>r.status==='รอดำเนินการ').length);
+  setTextContent('statProgress', repairs.filter(r=>r.status==='กำลังดำเนินการ').length);
+  setTextContent('statDone',     repairs.filter(r=>r.status==='เสร็จสิ้น').length);
+  setTextContent('statTotal',    repairs.length);
 }
 
 function renderHistory() {
   const el = document.getElementById('repairList');
   const filteredRepairs = getFilteredRepairs();
-  const titleEl = document.getElementById('historyTitle');
-  if (titleEl) titleEl.textContent = getHistoryTitle();
+  setTextContent('historyTitle', getHistoryTitle());
 
   if (!filteredRepairs.length) {
     el.innerHTML = `<div class="empty-state"><div class="empty-icon">${getHistoryEmptyIcon()}</div><p>${getHistoryEmptyText()}</p></div>`;
@@ -675,16 +756,16 @@ function renderHistory() {
       <div class="repair-card-bar" style="background:${barColor}"></div>
       <div class="repair-card-body">
         <div class="repair-card-top">
-          <span class="repair-id">${r.repair_id}</span>
-          <span class="status-chip ${chip}">${r.status}</span>
+          <span class="repair-id">${esc(r.repair_id)}</span>
+          <span class="status-chip ${chip}">${esc(r.status)}</span>
         </div>
-        <div class="repair-building">🏢 ${r.building||'(ไม่ระบุอาคาร)'}</div>
-        <div class="repair-loc">📍 ${r.location||''}</div>
-        <div class="repair-cat">${r.category}</div>
-        <div class="repair-desc">${r.description}</div>
+        <div class="repair-building">🏢 ${esc(r.building||'(ไม่ระบุอาคาร)')}</div>
+        <div class="repair-loc">📍 ${esc(r.location||'')}</div>
+        <div class="repair-cat">${esc(r.category)}</div>
+        <div class="repair-desc">${esc(r.description)}</div>
         <div class="repair-footer">
-          <span class="repair-reporter">👤 ${r.reporter_name}</span>
-          <span class="repair-date">${date}</span>
+          <span class="repair-reporter">👤 ${esc(r.reporter_name)}</span>
+          <span class="repair-date">${esc(date)}</span>
         </div>
         ${doneBtn}
       </div>
@@ -710,7 +791,7 @@ function renderAdminHome() {
 
   const overdueItems = repairs
     .map((repair, index) => ({ repair, index }))
-    .filter(item => item.repair.status !== 'เสร็จสิ้น')
+    .filter(item => item.repair.status !== 'เสร็จสิ้น' && item.repair.status !== 'ยกเลิก')
     .sort((a, b) => getRepairAgeDays(b.repair) - getRepairAgeDays(a.repair))
     .slice(0, 4);
 
@@ -736,8 +817,8 @@ function renderAdminList(elId, items, emptyText) {
       <div class="admin-item" onclick="showDetail(${i})">
         <span class="admin-dot" style="background:${statusColor(r.status)}"></span>
         <div class="admin-main">
-          <div class="admin-title">${place}</div>
-          <div class="admin-meta">${meta}</div>
+          <div class="admin-title">${esc(place)}</div>
+          <div class="admin-meta">${esc(meta)}</div>
         </div>
         <div class="admin-age">${ageText}</div>
       </div>`;
@@ -768,6 +849,11 @@ function parseRepairDate(value) {
   return isNaN(d.getTime()) ? null : d;
 }
 
+function formatThaiDate(value) {
+  const d = parseRepairDate(value);
+  return d ? d.toLocaleString('th-TH', { dateStyle:'medium', timeStyle:'short' }) : '-';
+}
+
 function openRepairList(mode) {
   historyMode = mode || 'all';
   goPage('history');
@@ -778,7 +864,7 @@ function getFilteredRepairs() {
   return repairs
     .map((repair, index) => ({ repair, index }))
     .filter(item => {
-      if (historyMode === 'pending') return item.repair.status !== 'เสร็จสิ้น';
+      if (historyMode === 'pending') return item.repair.status !== 'เสร็จสิ้น' && item.repair.status !== 'ยกเลิก';
       if (historyMode === 'done') return item.repair.status === 'เสร็จสิ้น';
       return true;
     });
@@ -807,17 +893,12 @@ function getHistoryEmptyText() {
 // ════════════════════════════════════════════
 function showDetail(i) {
   const r = repairs[i];
-  function getDriveImgUrl(url) {
-  if (!url) return '';
-  const m = url.match(/[-\w]{25,}/);
-  if (m) return 'https://lh3.googleusercontent.com/d/' + m[0];
-  return url.replace('open?id=','uc?id=');
-}
+  if (!r) return;
 
-const imgHtml = r.image_url
-  ? `<img src="${getDriveImgUrl(r.image_url)}" class="modal-img"
-         onerror="this.src='';this.style.display='none'">`
-  : '<p style="color:var(--gray);font-size:13px">ไม่มีรูปภาพ</p>';
+  const imgHtml = r.image_url
+    ? `<a href="${esc(r.image_url)}" target="_blank" rel="noopener"><img src="${esc(r.image_url)}" class="modal-img" alt="รูปแจ้งซ่อม"
+         onerror="this.style.display='none';this.parentNode.insertAdjacentHTML('afterend','<p style=&quot;color:var(--gray);font-size:13px&quot;>โหลดรูปไม่ได้</p>')"></a>`
+    : '<p style="color:var(--gray);font-size:13px">ไม่มีรูปภาพ</p>';
 
   const adminHtml = currentUser.role === 'admin' ? `
     <div class="detail-section">
@@ -826,26 +907,38 @@ const imgHtml = r.image_url
         ${['รอดำเนินการ','กำลังดำเนินการ','เสร็จสิ้น','ยกเลิก']
           .map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}
       </select>
-      <input type="text" id="modalNote" placeholder="หมายเหตุ" value="${r.note||''}" style="margin-bottom:8px">
-      <button class="btn btn-primary btn-sm" onclick="doUpdateStatus('${r.repair_id}',${i})">💾 บันทึก</button>
+      <input type="text" id="modalNote" placeholder="หมายเหตุ" value="${esc(r.note||'')}" style="margin-bottom:8px">
+      <button class="btn btn-primary btn-sm" onclick="doUpdateStatus(${i})">💾 บันทึก</button>
     </div>` : '';
+
+  const row = (k, val) => `<div class="detail-row"><span class="detail-key">${k}</span><span class="detail-val">${esc(val)}</span></div>`;
 
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-section">
+      <div class="detail-section-title">สถานะ</div>
+      ${row('รหัส:', r.repair_id)}
+      ${row('สถานะ:', r.status)}
+      ${row('วันที่แจ้ง:', formatThaiDate(r.submitted_at))}
+      ${r.finished_at ? row('วันที่เสร็จ:', formatThaiDate(r.finished_at)) : ''}
+      ${r.note ? row('หมายเหตุ:', r.note) : ''}
+      <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="openRepairPdf(${i})">📄 ใบแจ้งซ่อม (PDF)</button>
+    </div>
+    <div class="detail-section">
       <div class="detail-section-title">ข้อมูลผู้แจ้ง</div>
-      <div class="detail-row"><span class="detail-key">ผู้แจ้ง:</span><span class="detail-val">${r.reporter_name}</span></div>
-      <div class="detail-row"><span class="detail-key">เบอร์ติดต่อ:</span><span class="detail-val">${r.phone}</span></div>
-      <div class="detail-row"><span class="detail-key">หัวหน้าหน่วยงาน:</span><span class="detail-val">${r.supervisor||'-'}</span></div>
+      ${row('ผู้แจ้ง:', r.reporter_name)}
+      ${row('เบอร์ติดต่อ:', r.phone)}
+      ${row('หัวหน้าหน่วยงาน:', r.supervisor||'-')}
+      ${r.department ? row('หน่วยงาน:', r.department) : ''}
     </div>
     <div class="detail-section">
       <div class="detail-section-title">สถานที่</div>
-      <div class="detail-row"><span class="detail-key">อาคาร:</span><span class="detail-val">${r.building}</span></div>
-      <div class="detail-row"><span class="detail-key">ห้อง/ชั้น:</span><span class="detail-val">${r.location||'-'}</span></div>
+      ${row('อาคาร:', r.building)}
+      ${row('ห้อง/ชั้น:', r.location||'-')}
     </div>
     <div class="detail-section">
       <div class="detail-section-title">รายละเอียดการแจ้งซ่อม</div>
-      <div class="detail-row"><span class="detail-key">รายการ:</span><span class="detail-val">${r.category}</span></div>
-      <div class="detail-row"><span class="detail-key">รายละเอียด:</span><span class="detail-val">${r.description}</span></div>
+      ${row('รายการ:', r.category)}
+      <div class="detail-row"><span class="detail-key">รายละเอียด:</span><span class="detail-val" style="white-space:pre-wrap">${esc(r.description)}</span></div>
     </div>
     <div class="detail-section">
       <div class="detail-section-title">รูปภาพ</div>
@@ -855,15 +948,46 @@ const imgHtml = r.image_url
   openModal('detailModal');
 }
 
-async function doUpdateStatus(repairId, idx) {
+// เปิด/ดาวน์โหลดใบแจ้งซ่อม PDF (server สร้างจากข้อมูลล่าสุด)
+async function openRepairPdf(i) {
+  const r = repairs[i];
+  if (!r) return;
+  // เปิดหน้าต่างไว้ก่อน (กันเบราว์เซอร์บล็อก pop-up) แล้วค่อยใส่ PDF เมื่อสร้างเสร็จ
+  let w = null;
+  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">กำลังสร้างใบแจ้งซ่อม...</p>'); } catch(e) { w = null; }
+  showLoading('กำลังสร้าง PDF...');
+  try {
+    const res = await api({ action: 'getRepairPdf', repair_id: r.repair_id });
+    hideLoading();
+    if (!res.success) { if (w) w.close(); return toast(res.message || 'สร้าง PDF ไม่สำเร็จ', 5000); }
+    const bin = atob(res.pdf), bytes = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    if (w && !w.closed) {
+      w.location.href = url;
+    } else {
+      const a = document.createElement('a');
+      a.href = url; a.download = res.filename || 'repair.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch(e) {
+    hideLoading();
+    if (w) w.close();
+    if (e.message !== 'unauthorized') toast('สร้าง PDF ไม่ได้ (' + e.message + ')', 8000);
+  }
+}
+
+async function doUpdateStatus(i) {
+  const r = repairs[i];
   const status = document.getElementById('modalStatus').value;
   const note   = document.getElementById('modalNote').value;
   showLoading('กำลังบันทึก...');
   try {
-    const r = await api({ action:'updateStatus', repair_id:repairId, status, note });
-    if (r.success) { toast('บันทึกสำเร็จ'); closeModal('detailModal'); loadRepairs(); }
-    else toast(r.message || 'บันทึกไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+    const res = await api({ action:'updateStatus', repair_id:r.repair_id, status, note });
+    if (res.success) { toast('บันทึกสำเร็จ'); closeModal('detailModal'); loadRepairs(); }
+    else toast(res.message || 'บันทึกไม่สำเร็จ');
+  } catch(e) { if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
@@ -873,14 +997,11 @@ async function confirmDone(i) {
   if (!confirm(`ยืนยันว่างานซ่อม "${r.category}" ที่ ${r.building} เสร็จแล้ว?\n\nเวลา: ${now}`)) return;
   showLoading('กำลังบันทึก...');
   try {
-    const res = await api({
-      action: 'updateStatus', repair_id: r.repair_id,
-      status: 'เสร็จสิ้น',
-      note: 'ผู้แจ้งยืนยันซ่อมเสร็จแล้ว เมื่อ ' + now
-    });
+    const res = await api({ action: 'updateStatus', repair_id: r.repair_id, status: 'เสร็จสิ้น',
+      note: 'ผู้แจ้งยืนยันซ่อมเสร็จแล้ว เมื่อ ' + now });
     if (res.success) { toast('✅ บันทึกเรียบร้อย'); loadRepairs(); }
     else toast(res.message || 'บันทึกไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
@@ -899,28 +1020,24 @@ function showEditProfile() {
 }
 
 async function doUpdateProfile() {
+  const newPass = document.getElementById('editNewPass').value;
+  if (newPass && newPass.length < 6) return toast('Password ต้องมีอย่างน้อย 6 ตัว');
   showLoading('กำลังบันทึก...');
-  const updates = {
-    action: 'updateUser', username: currentUser.username,
-    fullname:   v('editName'),       email:      v('editEmail'),
-    department: v('editDept'),       phone:      v('editPhone'),
-    supervisor: v('editSupervisor'), newPassword: v('editNewPass') || undefined
-  };
   try {
-    const r = await api(updates);
+    const r = await api({
+      action: 'updateUser',
+      fullname:   v('editName'),       email:      v('editEmail'),
+      department: v('editDept'),       phone:      v('editPhone'),
+      supervisor: v('editSupervisor'), newPassword: newPass
+    });
     if (r.success) {
-      Object.assign(currentUser, {
-        fullname: updates.fullname, email: updates.email,
-        department: updates.department, phone: updates.phone,
-        supervisor: updates.supervisor
-      });
-      localStorage.setItem('repairUser', JSON.stringify(currentUser));
-      const nameEl2 = document.getElementById('homeName');
-      if (nameEl2) nameEl2.textContent = currentUser.fullname || currentUser.username || '';
-      set('homeDept', currentUser.department);
+      currentUser = r.user;
+      saveSession();
+      renderUserInfo();
+      prefillReport();
       toast('บันทึกสำเร็จ'); closeModal('editModal');
     } else toast(r.message || 'บันทึกไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
@@ -935,23 +1052,22 @@ function goPage(name) {
   if (bn) bn.classList.add('active');
   const titles = { home:'ระบบแจ้งซ่อม', report:'แจ้งซ่อม', history:'ประวัติ' };
   document.getElementById('topbarTitle').textContent = titles[name] || 'ระบบแจ้งซ่อม';
+  const app = document.getElementById('appScreen');
+  if (app) app.scrollTop = 0;
   window.scrollTo(0, 0);
 }
 
 function showScreen(id) {
-  // ซ่อนทุก screen ก่อน
+  hideAllPasswords();
   document.querySelectorAll('.screen').forEach(s => {
     s.classList.remove('active');
     s.style.display = 'none';
   });
-  // แสดงเฉพาะ screen ที่ต้องการ
   const target = document.getElementById(id);
   if (target) {
     target.classList.add('active');
-    target.style.display = id === 'loginScreen' ? 'flex' :
-                           id === 'appScreen'   ? 'block' : 'block';
+    target.style.display = id === 'loginScreen' ? 'flex' : 'block';
   }
-  // ซ่อน/แสดง bottomnav
   const bnav = document.getElementById('bottomNav');
   if (bnav) bnav.style.display = id === 'appScreen' ? 'flex' : 'none';
 }
@@ -959,10 +1075,130 @@ function showScreen(id) {
 function showLogoutMenu() {
   const u = currentUser;
   document.getElementById('profileInfo').innerHTML = `
-    <div style="font-size:16px;font-weight:700">${u.fullname || u.username}</div>
-    <div style="font-size:12px;color:var(--gray)">${u.email || ''}</div>
-    <div style="font-size:12px;color:var(--gray)">${u.department || ''}</div>`;
+    <div style="font-size:16px;font-weight:700">${esc(u.fullname || u.username)}</div>
+    <div style="font-size:12px;color:var(--gray)">${esc(u.email || '')}</div>
+    <div style="font-size:12px;color:var(--gray)">${esc(u.department || '')}</div>`;
   openModal('logoutModal');
+}
+
+// ════════════════════════════════════════════
+//  แสดง/ซ่อนรหัสผ่าน (ปุ่มรูปตา)
+// ════════════════════════════════════════════
+const EYE_OPEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+function setupPasswordEyes() {
+  document.querySelectorAll('input[type="password"]').forEach(input => {
+    if (input.parentNode.classList.contains('pw-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'pw-wrap';
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pw-eye';
+    btn.setAttribute('aria-label', 'แสดงรหัสผ่าน');
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = EYE_OPEN;
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+      btn.setAttribute('aria-pressed', String(show));
+      btn.setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
+      input.focus();
+    });
+    wrap.appendChild(btn);
+  });
+}
+
+// ซ่อนรหัสผ่านกลับทุกช่อง (เช่น ตอนออกจากหน้าจอ)
+function hideAllPasswords() {
+  document.querySelectorAll('.pw-wrap input').forEach(i => { i.type = 'password'; });
+  document.querySelectorAll('.pw-eye').forEach(b => { b.innerHTML = EYE_OPEN; b.setAttribute('aria-pressed', 'false'); });
+}
+
+// ════════════════════════════════════════════
+//  ลืมรหัสผ่าน
+// ════════════════════════════════════════════
+function openForgot() {
+  set('forgotId', v('loginUser'));
+  document.getElementById('forgotDone').style.display = 'none';
+  document.getElementById('forgotBtn').disabled = false;
+  showScreen('forgotScreen');
+}
+
+async function doForgot() {
+  const id = v('forgotId');
+  if (!id) return toast('กรุณากรอก Username หรือ Email');
+  const btn = document.getElementById('forgotBtn');
+  btn.disabled = true;
+  showLoading('กำลังส่งอีเมล...');
+  try {
+    const r = await api({ action: 'forgotPassword', identifier: id });
+    const box = document.getElementById('forgotDone');
+    if (r.success) {
+      box.textContent = r.message;
+      box.style.display = 'block';
+    } else {
+      toast(r.message || 'ส่งไม่สำเร็จ');
+      btn.disabled = false;
+    }
+  } catch(e) { toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); btn.disabled = false; }
+  hideLoading();
+  // กันกดซ้ำรัว ๆ — เปิดปุ่มอีกครั้งหลัง 60 วินาที
+  setTimeout(() => { btn.disabled = false; }, 60000);
+}
+
+let resetTokenValue = '';
+async function openReset(token) {
+  resetTokenValue = token;
+  showScreen('resetScreen');
+  const info = document.getElementById('resetInfo');
+  info.textContent = 'กำลังตรวจสอบลิงก์...';
+  document.getElementById('resetForm').style.display = 'none';
+  document.getElementById('resetBack').style.display = 'none';
+  try {
+    const r = await api({ action: 'checkResetToken', reset_token: token });
+    if (r.success) {
+      info.innerHTML = 'ตั้งรหัสผ่านใหม่สำหรับบัญชี <b>' + esc(r.username) + '</b>';
+      document.getElementById('resetForm').style.display = 'block';
+      document.getElementById('resetPass').focus();
+    } else {
+      info.textContent = r.message || 'ลิงก์ไม่ถูกต้อง';
+      document.getElementById('resetBack').style.display = 'block';
+    }
+  } catch(e) {
+    info.textContent = 'เชื่อมต่อ server ไม่ได้ (' + e.message + ')';
+    document.getElementById('resetBack').style.display = 'block';
+  }
+}
+
+async function doReset() {
+  const p1 = document.getElementById('resetPass').value, p2 = document.getElementById('resetPass2').value;
+  if (p1.length < 6) return toast('รหัสผ่านต้องมีอย่างน้อย 6 ตัว');
+  if (p1 !== p2) return toast('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
+  showLoading('กำลังบันทึก...');
+  try {
+    const r = await api({ action: 'resetPassword', reset_token: resetTokenValue, password: p1 });
+    hideLoading();
+    if (r.success) {
+      set('resetPass', ''); set('resetPass2', '');
+      resetTokenValue = '';
+      set('loginUser', r.username || '');
+      try { localStorage.removeItem(STORE_KEY); } catch(e) {}
+      authToken = null; currentUser = null;
+      alert('✅ ตั้งรหัสผ่านใหม่เรียบร้อย\nกรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่');
+      showScreen('loginScreen');
+      document.getElementById('loginPass').focus();
+    } else toast(r.message || 'บันทึกไม่สำเร็จ', 5000);
+  } catch(e) { hideLoading(); toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
+}
+
+function leaveReset() {
+  resetTokenValue = '';
+  set('resetPass', ''); set('resetPass2', '');
+  showScreen('loginScreen');
 }
 
 // ════════════════════════════════════════════
@@ -970,12 +1206,16 @@ function showLogoutMenu() {
 // ════════════════════════════════════════════
 function v(id) { return document.getElementById(id)?.value?.trim() || ''; }
 function set(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
-function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+function setTextContent(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
 
 function toast(msg, dur=2500) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), dur);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), dur);
 }
 
 function showLoading(msg='กำลังโหลด...') {
@@ -986,19 +1226,19 @@ function hideLoading() { document.getElementById('loadingOverlay').classList.rem
 
 function openModal(id) {
   document.getElementById(id).classList.add('show');
-  // ล็อก scroll พื้นหลัง
   document.getElementById('app-wrapper').style.overflow = 'hidden';
 }
 function closeModal(id) {
+  if (id === 'editModal') hideAllPasswords();
   document.getElementById(id).classList.remove('show');
-  // คืน scroll พื้นหลัง
   document.getElementById('app-wrapper').style.overflow = '';
   if (document.getElementById('appScreen'))
     document.getElementById('appScreen').style.overflow = 'auto';
 }
 
 function showConfirm(title, msg, cb) {
-  if (confirm(title + '\n' + msg)) cb();
+  alert(title + '\n' + msg);
+  cb();
 }
 
 function statusColor(s) {
@@ -1025,15 +1265,29 @@ function previewImage(input) {
     const reader = new FileReader();
     reader.onload = e => { preview.src = e.target.result; preview.classList.add('show'); };
     reader.readAsDataURL(input.files[0]);
+  } else {
+    preview.classList.remove('show');
   }
 }
 
-function toBase64(file) {
-  return new Promise((res, rej) => {
-    const reader = new FileReader();
-    reader.onload = () => res(reader.result.split(',')[1]);
-    reader.onerror = rej;
-    reader.readAsDataURL(file);
+// ย่อรูปก่อนอัปโหลด (ด้านยาวสุด 1600px, JPEG) — รูปจากมือถือมักใหญ่ 3–10 MB
+function resizeImage(file, maxSide = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', quality).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('ไฟล์รูปไม่ถูกต้อง')); };
+    img.src = url;
   });
 }
 </script>
