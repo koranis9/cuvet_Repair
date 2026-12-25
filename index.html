@@ -121,6 +121,17 @@
   .form-section.sec-place .form-section-title{color:#2E7D32}
   .form-section.sec-detail{background:#FFF8E1;border:1px solid #FFE0B2;border-left:5px solid #FB8C00}
   .form-section.sec-detail .form-section-title{color:#E65100}
+  .form-section.sec-image{background:#F3E5F5;border:1px solid #E1BEE7;border-left:5px solid #8E24AA}
+  .form-section.sec-image .form-section-title{color:#6A1B9A}
+  .img-picker{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18px 12px;border:2px dashed #CE93D8;border-radius:12px;background:white;color:#6A1B9A;cursor:pointer;text-align:center}
+  .img-picker:active{background:#FAF5FB}
+  .img-picker-icon{font-size:28px;line-height:1}
+  .img-picker-text{font-size:14px;font-weight:700}
+  .img-picker-hint{font-size:11px;color:#9E9E9E}
+  .img-chosen{display:none;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:#616161}
+  .img-chosen.show{display:flex}
+  .img-chosen span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .img-remove{border:0;background:#FCE4EC;color:#C2185B;border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;flex-shrink:0}
   .img-preview{width:100%;max-height:180px;object-fit:cover;border-radius:8px;display:none;margin-top:8px}
   .img-preview.show{display:block}
 
@@ -418,9 +429,15 @@
       <div class="form-group"><label class="form-label">รายละเอียด <span class="req">*</span></label>
         <textarea id="rDescription" placeholder="อธิบายปัญหาที่พบ"></textarea></div>
     </div>
-    <div class="form-section">
-      <div class="form-section-title">แนบรูปภาพ</div>
-      <input type="file" id="rImage" accept="image/*" onchange="previewImage(this)" style="font-size:13px">
+    <div class="form-section sec-image">
+      <div class="form-section-title">📷 แนบรูปภาพ <span style="font-weight:400;color:#9E9E9E;font-size:12px">(ไม่บังคับ)</span></div>
+      <input type="file" id="rImage" accept="image/*" onchange="previewImage(this)" style="display:none">
+      <label for="rImage" class="img-picker" id="imgPicker">
+        <span class="img-picker-icon">📷</span>
+        <span class="img-picker-text" id="imgPickerText">แตะเพื่อถ่ายรูป หรือเลือกรูป</span>
+        <span class="img-picker-hint">รูปจุดที่เสีย ช่วยให้ช่างเตรียมอุปกรณ์ได้ถูก</span>
+      </label>
+      <div class="img-chosen" id="imgChosen"><span id="imgChosenName"></span><button type="button" class="img-remove" onclick="clearImage()">✕ ลบรูป</button></div>
       <img id="imgPreview" class="img-preview" alt="preview">
     </div>
     <button class="btn btn-primary" id="submitBtn" onclick="doSubmit()">ส่งการแจ้งซ่อม</button>
@@ -713,6 +730,7 @@ function clearReport() {
   ['rBuilding','rLocation','rCategory','rDescription'].forEach(id => set(id,''));
   document.getElementById('rImage').value = '';
   document.getElementById('imgPreview').classList.remove('show');
+  updateImgPicker();
 }
 
 // ════════════════════════════════════════════
@@ -1364,8 +1382,24 @@ function statusChip(s) {
   }[s] || 'chip-gray';
 }
 
+function updateImgPicker() {
+  const input = document.getElementById('rImage');
+  const f = input && input.files && input.files[0];
+  const chosen = document.getElementById('imgChosen');
+  if (!chosen) return;
+  document.getElementById('imgPickerText').textContent = f ? 'เปลี่ยนรูป' : 'แตะเพื่อถ่ายรูป หรือเลือกรูป';
+  document.getElementById('imgChosenName').textContent = f ? '✅ ' + f.name : '';
+  chosen.classList.toggle('show', !!f);
+  if (!f) document.getElementById('imgPreview').classList.remove('show');
+}
+function clearImage() {
+  document.getElementById('rImage').value = '';
+  updateImgPicker();
+}
+
 function previewImage(input) {
   const preview = document.getElementById('imgPreview');
+  updateImgPicker();
   if (input.files && input.files[0]) {
     const reader = new FileReader();
     reader.onload = e => { preview.src = e.target.result; preview.classList.add('show'); };
