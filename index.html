@@ -352,6 +352,23 @@
           </div>
           <div class="admin-list" id="overdueList"></div>
         </div>
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div class="admin-card-title">⬇️ ดาวน์โหลดข้อมูล</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div><label class="form-label" for="expFrom">ตั้งแต่วันที่</label><input type="date" id="expFrom"></div>
+            <div><label class="form-label" for="expTo">ถึงวันที่</label><input type="date" id="expTo"></div>
+          </div>
+          <div style="margin-top:8px"><label class="form-label" for="expStatus">สถานะ</label>
+            <select id="expStatus"><option value="">ทุกสถานะ</option><option>รอดำเนินการ</option><option>กำลังดำเนินการ</option><option>เสร็จสิ้น</option><option>ยกเลิก</option></select>
+          </div>
+          <div style="margin-top:8px"><label class="form-label" for="expBuilding">อาคาร</label>
+            <select id="expBuilding"><option value="">ทุกอาคาร</option></select>
+          </div>
+          <div style="font-size:11px;color:#757575;margin:8px 0">เว้นวันที่ว่าง = ทั้งหมด · ไฟล์ .csv เปิดด้วย Excel ได้ (ภาษาไทยไม่เพี้ยน)</div>
+          <button class="btn btn-primary" onclick="exportRepairs()">ดาวน์โหลด Excel (.csv)</button>
+        </div>
       </div>
     </div>
   </div>
@@ -782,6 +799,71 @@ function renderHistory() {
   }).join('') + pager;
 }
 
+// ── ดาวน์โหลดข้อมูล (admin) — สร้างไฟล์ CSV จากรายการที่โหลดมาแล้ว ไม่ต้องเรียก Apps Script เพิ่ม ──
+function fillExportBuildings() {
+  const sel = document.getElementById('expBuilding');
+  if (!sel) return;
+  const keep = sel.value;
+  const names = [...new Set(repairs.map(r => (r.building||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
+  sel.innerHTML = '<option value="">ทุกอาคาร</option>' + names.map(n => `<option>${n.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</option>`).join('');
+  sel.value = names.includes(keep) ? keep : '';
+}
+
+function localYmd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function localYmdHm(value) {
+  const d = parseRepairDate(value);
+  return d ? localYmd(d) + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') : '';
+}
+function csvCell(v) {
+  let s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;          // กันสูตร Excel แฝงในข้อความ
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+// เบอร์โทร: ให้ Excel เก็บเป็นข้อความ เลข 0 นำหน้าไม่หาย (ใช้กับค่าที่เป็นตัวเลขล้วนเท่านั้น)
+function csvPhone(v) {
+  const s = String(v == null ? '' : v).replace(/^'/, '').trim();
+  return /^[0-9][0-9 \-]*$/.test(s) ? '"=""' + s + '"""' : csvCell(s);
+}
+
+function exportRepairs() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const from = document.getElementById('expFrom').value;
+  const to = document.getElementById('expTo').value;
+  const status = document.getElementById('expStatus').value;
+  const building = document.getElementById('expBuilding').value;
+  if (from && to && from > to) { toast('วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด'); return; }
+
+  const rows = repairs.filter(r => {
+    const d = parseRepairDate(r.submitted_at);
+    const ymd = d ? localYmd(d) : '';
+    if (from && (!ymd || ymd < from)) return false;
+    if (to && (!ymd || ymd > to)) return false;
+    if (status && r.status !== status) return false;
+    if (building && (r.building||'').trim() !== building) return false;
+    return true;
+  });
+  if (!rows.length) { toast('ไม่มีข้อมูลตามเงื่อนไขที่เลือก'); return; }
+
+  const cols = [
+    ['รหัสแจ้งซ่อม','repair_id'], ['วันที่แจ้ง', r => localYmdHm(r.submitted_at)], ['สถานะ','status'],
+    ['ผู้แจ้ง','reporter_name'], ['หน่วยงาน','department'], ['โทรศัพท์','phone'], ['อีเมล','email'],
+    ['หัวหน้างาน','supervisor'], ['อาคาร','building'], ['สถานที่/ห้อง','location'], ['ประเภทงาน','category'],
+    ['รายละเอียด','description'], ['หมายเหตุ','note'], ['ลิงก์รูป','image_url'],
+  ];
+  const lines = [cols.map(c => csvCell(c[0])).join(',')];
+  rows.forEach(r => lines.push(cols.map(c => c[1] === 'phone' ? csvPhone(r.phone) : csvCell(typeof c[1] === 'function' ? c[1](r) : r[c[1]])).join(',')));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+
+  const name = 'แจ้งซ่อม_' + (from || 'ทั้งหมด') + (to ? '_ถึง_' + to : '') + '.csv';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('ดาวน์โหลด ' + rows.length + ' รายการ');
+}
+
 function renderAdminHome() {
   const panel = document.getElementById('adminPanel');
   if (!panel) return;
@@ -792,6 +874,7 @@ function renderAdminHome() {
   }
 
   panel.classList.add('show');
+  fillExportBuildings();
 
   const todayItems = repairs
     .map((repair, index) => ({ repair, index }))
