@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="แจ้งซ่อม">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ระบบแจ้งซ่อม</title>
 <style>
@@ -201,7 +202,8 @@
   <div class="login-card">
     <h2>เข้าสู่ระบบ</h2>
     <div class="form-group">
-      <input type="text" id="loginUser" placeholder="Username" autocomplete="username">
+      <input type="text" id="loginUser" placeholder="Username" autocomplete="username" autocapitalize="off"
+             onkeydown="if(event.key==='Enter')document.getElementById('loginPass').focus()">
     </div>
     <div class="form-group">
       <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password"
@@ -352,6 +354,23 @@
           </div>
           <div class="admin-list" id="overdueList"></div>
         </div>
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div class="admin-card-title">⬇️ ดาวน์โหลดข้อมูล</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div><label class="form-label" for="expFrom">ตั้งแต่วันที่</label><input type="date" id="expFrom"></div>
+            <div><label class="form-label" for="expTo">ถึงวันที่</label><input type="date" id="expTo"></div>
+          </div>
+          <div style="margin-top:8px"><label class="form-label" for="expStatus">สถานะ</label>
+            <select id="expStatus"><option value="">ทุกสถานะ</option><option>รอดำเนินการ</option><option>กำลังดำเนินการ</option><option>เสร็จสิ้น</option><option>ยกเลิก</option></select>
+          </div>
+          <div style="margin-top:8px"><label class="form-label" for="expBuilding">อาคาร</label>
+            <select id="expBuilding"><option value="">ทุกอาคาร</option></select>
+          </div>
+          <div style="font-size:11px;color:#757575;margin:8px 0">เว้นวันที่ว่าง = ทั้งหมด · ไฟล์ .csv เปิดด้วย Excel ได้ (ภาษาไทยไม่เพี้ยน)</div>
+          <button class="btn btn-primary" onclick="exportRepairs()">ดาวน์โหลด Excel (.csv)</button>
+        </div>
       </div>
     </div>
   </div>
@@ -417,6 +436,11 @@
       <button class="btn btn-outline btn-sm" onclick="openRepairList('done')">เสร็จแล้ว</button>
       <button class="btn btn-outline btn-sm" onclick="openRepairList('all')">ทั้งหมด</button>
     </div>
+    <div style="position:relative;margin-bottom:6px">
+      <input type="search" id="historySearch" placeholder="🔍 ค้นหา รหัส ชื่อ อาคาร ห้อง รายละเอียด..." autocomplete="off" oninput="onHistorySearch()" style="padding-right:40px">
+      <button type="button" id="historySearchClear" onclick="clearHistorySearch()" aria-label="ล้างคำค้น" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:18px;color:#9E9E9E;cursor:pointer;padding:6px">✕</button>
+    </div>
+    <div id="historyCount" style="font-size:12px;color:#757575;margin:0 2px 10px"></div>
     <div id="repairList"></div>
   </div>
 </div>
@@ -492,14 +516,19 @@
 </div>
 <script>
 // ════════════════════════════════════════════
-//  CONFIG — ใส่ Script URL ของคุณที่นี่
+//  CONFIG — API อยู่บน server เดียวกับหน้าเว็บ
 // ════════════════════════════════════════════
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwzyM7or5NEUdpLmjJLAEc_62szYTasaTraKmxzw-gqytMn_iMBA0sOizF0Bxe25iNy/exec';
+// หน้าแอปเปิดได้ทั้งจาก server คณะ และจากลิงก์เดิมบน GitHub Pages — ข้อมูลไปเก็บที่ server คณะเสมอ
+const SERVER_URL = 'https://www.fac.vet.chula.ac.th/repair/';
+// เปิดจาก GitHub Pages → ส่งไป server คณะ, เปิดจาก server คณะเอง (มีหรือไม่มี www, http/https) → ใช้ api.php ข้าง ๆ
+const API_URL = /\.github\.io$/i.test(location.hostname) ? SERVER_URL + 'api.php' : 'api.php';
+const STORE_KEY = 'repairSession';
 
 // ════════════════════════════════════════════
 //  State
 // ════════════════════════════════════════════
 let currentUser = null;
+let authToken   = null;
 let repairs     = [];
 let historyMode = 'all';
 
@@ -508,138 +537,155 @@ let historyMode = 'all';
 // ════════════════════════════════════════════
 window.addEventListener('load', () => {
   if ('serviceWorker' in navigator)
-    navigator.serviceWorker.register('sw.js');
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+
+  // ลบข้อมูลระบบเดิม (ที่เคยเก็บรหัสผ่านไว้ในเครื่อง)
+  try { localStorage.removeItem('repairUser'); } catch(e) {}
 
   setupPasswordEyes();
 
   // เปิดจากลิงก์ "ตั้งรหัสผ่านใหม่" ในอีเมล
   const resetToken = new URLSearchParams(location.search).get('reset');
   if (resetToken) {
-    history.replaceState(null, '', location.pathname);
+    history.replaceState(null, '', location.pathname);   // เอา token ออกจากแถบที่อยู่
     openReset(resetToken);
     return;
   }
 
   try {
-    const saved = localStorage.getItem('repairUser');
-    if (saved) {
-      const user = JSON.parse(saved);
-      if (user && user.username) {
-        // ถ้าไม่มี password เก็บไว้ → บังคับ Login ใหม่
-        if (!user.password) {
-          localStorage.removeItem('repairUser');
-          showScreen('loginScreen');
-          toast('กรุณา Login ใหม่เพื่ออัพเดทข้อมูล');
-          return;
-        }
-        currentUser = user;
-        enterApp();
-        return;
-      }
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (saved && saved.token && saved.user) {
+      authToken = saved.token;
+      currentUser = saved.user;
+      enterApp();
+      return;
     }
   } catch(e) {
-    localStorage.removeItem('repairUser');
+    try { localStorage.removeItem(STORE_KEY); } catch(_) {}
   }
-
   showScreen('loginScreen');
 });
+
+function saveSession() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ token: authToken, user: currentUser })); } catch(e) {}
+}
+
 // ════════════════════════════════════════════
 //  API
 // ════════════════════════════════════════════
 async function api(payload) {
-  const res = await fetch(SCRIPT_URL, {
+  // ส่ง token ไปในเนื้อข้อมูล และใช้ text/plain เพื่อให้เรียกข้ามเว็บ (GitHub → server คณะ) ได้โดยไม่ต้องผ่าน preflight
+  if (authToken) payload = { ...payload, token: authToken };
+  const res = await fetch(API_URL, {
     method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     body: JSON.stringify(payload)
   });
-  return res.json();
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch(e) {
+    // แสดงสาเหตุจริง เพื่อให้แก้ปัญหาได้ง่าย (เช่น HTTP 500 / 403 / 404)
+    const snippet = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+    throw new Error('HTTP ' + res.status + (snippet ? ': ' + snippet : ''));
+  }
+  if (res.status >= 500 && data && data.message) throw new Error('HTTP ' + res.status + ': ' + data.message);
+  if (res.status === 401 && payload.action !== 'login') {
+    forceLogout(data.message || 'กรุณาเข้าสู่ระบบใหม่');
+    throw new Error('unauthorized');
+  }
+  return data;
 }
 
 // ════════════════════════════════════════════
 //  Auth
 // ════════════════════════════════════════════
 async function doLogin() {
-  const u = v('loginUser'), p = v('loginPass');
+  const u = v('loginUser'), p = document.getElementById('loginPass').value;
   if (!u || !p) return toast('กรุณากรอก Username และ Password');
   showLoading('กำลังเข้าสู่ระบบ...');
   try {
     const r = await api({ action:'login', username:u, password:p });
     if (r.success) {
-      currentUser = { ...r.user, password: p }; // บันทึก password ไว้ด้วย
-      localStorage.setItem('repairUser', JSON.stringify(currentUser));
+      authToken = r.token;
+      currentUser = r.user;
+      saveSession();
+      set('loginPass', '');
       enterApp();
     } else {
       toast(r.message || 'เข้าสู่ระบบไม่สำเร็จ');
     }
-  } catch(e) { toast('เชื่อมต่อไม่ได้ กรุณาตรวจสอบ URL'); }
+  } catch(e) { toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
 async function doRegister() {
   const name  = v('regName'),  user = v('regUser'),
-        pass  = v('regPass'),  pass2= v('regPass2'),
+        pass  = document.getElementById('regPass').value,
+        pass2 = document.getElementById('regPass2').value,
         email = v('regEmail'), dept = v('regDept'),
         phone = v('regPhone'), sup  = v('regSupervisor');
   if (!name||!user||!pass||!dept||!phone) return toast('กรุณากรอกข้อมูลที่จำเป็น');
-  if (user.length < 4) return toast('Username ต้องมีอย่างน้อย 4 ตัว');
+  if (!/^[A-Za-z0-9._-]{4,}$/.test(user)) return toast('Username ใช้ภาษาอังกฤษ/ตัวเลข อย่างน้อย 4 ตัว');
   if (pass.length < 6) return toast('Password ต้องมีอย่างน้อย 6 ตัว');
   if (pass !== pass2)  return toast('Password ไม่ตรงกัน');
   showLoading('กำลังลงทะเบียน...');
   try {
-    const r = await api({ action:'register', reporter_name:name, username:user,
-      password:pass, email, location:dept, phone, supervisor:sup });
-    if (r.success) { toast('ลงทะเบียนสำเร็จ! กรุณา Login'); showScreen('loginScreen'); }
+    const r = await api({ action:'register', fullname:name, username:user,
+      password:pass, email, department:dept, phone, supervisor:sup });
+    if (r.success) {
+      toast('ลงทะเบียนสำเร็จ! กรุณา Login');
+      ['regName','regUser','regPass','regPass2','regEmail','regDept','regPhone','regSupervisor'].forEach(id => set(id,''));
+      set('loginUser', user);
+      showScreen('loginScreen');
+    }
     else toast(r.message || 'ลงทะเบียนไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
 function doLogout() {
-  localStorage.removeItem('repairUser');
-  currentUser = null; repairs = [];
-  closeModal('logoutModal');
-  showScreen('loginScreen');
-  set('loginUser',''); set('loginPass','');
+  if (authToken) api({ action:'logout' }).catch(() => {});
+  forceLogout();
 }
+
+function forceLogout(msg) {
+  try { localStorage.removeItem(STORE_KEY); } catch(e) {}
+  currentUser = null; authToken = null; repairs = [];
+  closeModal('logoutModal'); closeModal('detailModal'); closeModal('editModal');
+  showScreen('loginScreen');
+  set('loginPass','');
+  if (msg) toast(msg);
+}
+
 function prefillReport() {
   const u = currentUser;
   set('rName',       u.fullname   || '');
   set('rPhone',      u.phone      || '');
   set('rSupervisor', u.supervisor || '');
 }
+
 // ════════════════════════════════════════════
 //  App
 // ════════════════════════════════════════════
+function renderUserInfo() {
+  const u = currentUser;
+  setTextContent('homeName', u.fullname || u.username || '');
+  setTextContent('homeDept', u.department || '');
+  setTextContent('topbarUser', u.fullname || u.username || '');
+}
+
 function enterApp() {
   showScreen('appScreen');
-  document.getElementById('bottomNav').style.display = 'flex';
-  const u = currentUser;
-
-  // ดึงข้อมูล user ใหม่เฉพาะเมื่อมี password เท่านั้น
-  if (u.username && u.password) {
-    api({ action: 'login', username: u.username, password: u.password })
-      .then(r => {
-        if (r.success) {
-          currentUser = { ...r.user, password: u.password };
-          localStorage.setItem('repairUser', JSON.stringify(currentUser));
-          const nameEl = document.getElementById('homeName');
-          if (nameEl) nameEl.textContent = currentUser.fullname || currentUser.username || '';
-          set('homeDept', currentUser.department || '');
-          const topbarUser = document.getElementById('topbarUser');
-          if (topbarUser) topbarUser.textContent = currentUser.fullname || currentUser.username || '';
-          prefillReport();
-        }
-      }).catch(e => console.log('refresh user error:', e));
-  }
-
-  // แสดงข้อมูลเดิมไปก่อนระหว่างรอ
-  const nameEl = document.getElementById('homeName');
-  if (nameEl) nameEl.textContent = u.fullname || u.username || '';
-  set('homeDept', u.department || '');
-  const topbarUser = document.getElementById('topbarUser');
-  if (topbarUser) topbarUser.textContent = u.fullname || u.username || '';
-
+  goPage('home');
+  renderUserInfo();
   prefillReport();
   loadRepairs();
+
+  // ดึงข้อมูลผู้ใช้ล่าสุดจาก server
+  api({ action:'me' }).then(r => {
+    if (r.success) { currentUser = r.user; saveSession(); renderUserInfo(); prefillReport(); }
+  }).catch(() => {});
 }
 
 // ════════════════════════════════════════════
@@ -655,15 +701,16 @@ async function doSubmit() {
   if (!cat)      return toast('กรุณาเลือกรายการ');
   if (!desc)     return toast('กรุณากรอกรายละเอียด');
 
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true;
   showLoading('กำลังส่งการแจ้งซ่อม...');
-  let imageBase64 = null;
-  const imgFile = document.getElementById('rImage').files[0];
-  if (imgFile) {
-    imageBase64 = await toBase64(imgFile);
-    document.getElementById('loadingText').textContent = 'กำลังอัพโหลดรูป...';
-  }
-
   try {
+    let image = null;
+    const imgFile = document.getElementById('rImage').files[0];
+    if (imgFile) {
+      document.getElementById('loadingText').textContent = 'กำลังอัพโหลดรูป...';
+      image = await resizeImage(imgFile);
+    }
     const r = await api({
       action: 'submitRepair',
       reporter_name: name,
@@ -672,15 +719,15 @@ async function doSubmit() {
       department: currentUser.department || '',
       building, location: loc, category: cat,
       description: desc,
-      image_url: imageBase64
+      image
     });
+    hideLoading();
     if (r.success) {
-      showConfirm('✅ แจ้งซ่อมสำเร็จ!', `รหัส: ${r.repair_id}\n\nระบบจะส่ง Email และแจ้งเตือน LINE ทันที`, () => {
-        clearReport(); loadRepairs(); openRepairList('pending');
-      });
+      showConfirm('✅ แจ้งซ่อมสำเร็จ!', `รหัส: ${r.repair_id}\n\nระบบจะส่ง Email และแจ้งเตือน LINE ทันที`, () => {});
+      clearReport(); await loadRepairs(); openRepairList('pending');
     } else toast(r.message || 'แจ้งซ่อมไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
-  hideLoading();
+  } catch(e) { hideLoading(); if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
+  btn.disabled = false;
 }
 
 function clearReport() {
@@ -694,13 +741,7 @@ function clearReport() {
 // ════════════════════════════════════════════
 async function loadRepairs() {
   try {
-    const r = await api({
-      action: 'getRepairs',
-      username: currentUser.username,
-      role: currentUser.role,
-      email: currentUser.email || '',
-      reporter_name: currentUser.fullname || ''
-    });
+    const r = await api({ action: 'getRepairs' });
     if (r.success) {
       repairs = r.repairs || [];
       renderHistory();
@@ -711,20 +752,23 @@ async function loadRepairs() {
 }
 
 function updateStats() {
-  setText('statWait',     repairs.filter(r=>r.status==='รอดำเนินการ').length);
-  setText('statProgress', repairs.filter(r=>r.status==='กำลังดำเนินการ').length);
-  setText('statDone',     repairs.filter(r=>r.status==='เสร็จสิ้น').length);
-  setText('statTotal',    repairs.length);
+  setTextContent('statWait',     repairs.filter(r=>r.status==='รอดำเนินการ').length);
+  setTextContent('statProgress', repairs.filter(r=>r.status==='กำลังดำเนินการ').length);
+  setTextContent('statDone',     repairs.filter(r=>r.status==='เสร็จสิ้น').length);
+  setTextContent('statTotal',    repairs.length);
 }
 
 function renderHistory() {
   const el = document.getElementById('repairList');
   const filteredRepairs = getFilteredRepairs();
-  const titleEl = document.getElementById('historyTitle');
-  if (titleEl) titleEl.textContent = getHistoryTitle();
+  setTextContent('historyTitle', getHistoryTitle());
+  const searching = searchTerms().length > 0;
+  setTextContent('historyCount', searching ? `พบ ${filteredRepairs.length} รายการ` : `${filteredRepairs.length} รายการ`);
 
   if (!filteredRepairs.length) {
-    el.innerHTML = `<div class="empty-state"><div class="empty-icon">${getHistoryEmptyIcon()}</div><p>${getHistoryEmptyText()}</p></div>`;
+    el.innerHTML = searching
+      ? `<div class="empty-state"><div class="empty-icon">🔍</div><p>ไม่พบงานที่ตรงกับคำค้น</p></div>`
+      : `<div class="empty-state"><div class="empty-icon">${getHistoryEmptyIcon()}</div><p>${getHistoryEmptyText()}</p></div>`;
     return;
   }
   el.innerHTML = filteredRepairs.map(({ repair:r, index:i }) => {
@@ -738,21 +782,81 @@ function renderHistory() {
       <div class="repair-card-bar" style="background:${barColor}"></div>
       <div class="repair-card-body">
         <div class="repair-card-top">
-          <span class="repair-id">${r.repair_id}</span>
-          <span class="status-chip ${chip}">${r.status}</span>
+          <span class="repair-id">${esc(r.repair_id)}</span>
+          <span class="status-chip ${chip}">${esc(r.status)}</span>
         </div>
-        <div class="repair-building">🏢 ${r.building||'(ไม่ระบุอาคาร)'}</div>
-        <div class="repair-loc">📍 ${r.location||''}</div>
-        <div class="repair-cat">${r.category}</div>
-        <div class="repair-desc">${r.description}</div>
+        <div class="repair-building">🏢 ${esc(r.building||'(ไม่ระบุอาคาร)')}</div>
+        <div class="repair-loc">📍 ${esc(r.location||'')}</div>
+        <div class="repair-cat">${esc(r.category)}</div>
+        <div class="repair-desc">${esc(r.description)}</div>
         <div class="repair-footer">
-          <span class="repair-reporter">👤 ${r.reporter_name}</span>
-          <span class="repair-date">${date}</span>
+          <span class="repair-reporter">👤 ${esc(r.reporter_name)}</span>
+          <span class="repair-date">${esc(date)}</span>
         </div>
         ${doneBtn}
       </div>
     </div>`;
   }).join('');
+}
+
+// ── ดาวน์โหลดข้อมูล (admin) — สร้างไฟล์ CSV จากรายการที่โหลดมาแล้ว ไม่ต้องเรียก server เพิ่ม ──
+function fillExportBuildings() {
+  const sel = document.getElementById('expBuilding');
+  if (!sel) return;
+  const keep = sel.value;
+  const names = [...new Set(repairs.map(r => (r.building||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
+  sel.innerHTML = '<option value="">ทุกอาคาร</option>' + names.map(n => `<option>${esc(n)}</option>`).join('');
+  sel.value = names.includes(keep) ? keep : '';
+}
+
+function localYmd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function localYmdHm(value) {
+  const d = parseRepairDate(value);
+  return d ? localYmd(d) + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0') : '';
+}
+function csvCell(v) {
+  let s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;          // กันสูตร Excel แฝงในข้อความ
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+function exportRepairs() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const from = document.getElementById('expFrom').value;
+  const to = document.getElementById('expTo').value;
+  const status = document.getElementById('expStatus').value;
+  const building = document.getElementById('expBuilding').value;
+  if (from && to && from > to) { toast('วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด'); return; }
+
+  const rows = repairs.filter(r => {
+    const d = parseRepairDate(r.submitted_at);
+    const ymd = d ? localYmd(d) : '';
+    if (from && (!ymd || ymd < from)) return false;
+    if (to && (!ymd || ymd > to)) return false;
+    if (status && r.status !== status) return false;
+    if (building && (r.building||'').trim() !== building) return false;
+    return true;
+  });
+  if (!rows.length) { toast('ไม่มีข้อมูลตามเงื่อนไขที่เลือก'); return; }
+
+  const cols = [
+    ['รหัสแจ้งซ่อม','repair_id'], ['วันที่แจ้ง', r => localYmdHm(r.submitted_at)], ['สถานะ','status'],
+    ['ผู้แจ้ง','reporter_name'], ['หน่วยงาน','department'], ['โทรศัพท์','phone'], ['อีเมล','email'],
+    ['หัวหน้างาน','supervisor'], ['อาคาร','building'], ['สถานที่/ห้อง','location'], ['ประเภทงาน','category'],
+    ['รายละเอียด','description'], ['หมายเหตุ','note'], ['วันที่เสร็จ', r => localYmdHm(r.finished_at)], ['ลิงก์รูป','image_url'],
+  ];
+  const lines = [cols.map(c => csvCell(c[0])).join(',')];
+  rows.forEach(r => lines.push(cols.map(c => csvCell(typeof c[1] === 'function' ? c[1](r) : r[c[1]])).join(',')));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+
+  const name = 'แจ้งซ่อม_' + (from || 'ทั้งหมด') + (to ? '_ถึง_' + to : '') + '.csv';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('ดาวน์โหลด ' + rows.length + ' รายการ');
 }
 
 function renderAdminHome() {
@@ -765,6 +869,7 @@ function renderAdminHome() {
   }
 
   panel.classList.add('show');
+  fillExportBuildings();
 
   const todayItems = repairs
     .map((repair, index) => ({ repair, index }))
@@ -773,7 +878,7 @@ function renderAdminHome() {
 
   const overdueItems = repairs
     .map((repair, index) => ({ repair, index }))
-    .filter(item => item.repair.status !== 'เสร็จสิ้น')
+    .filter(item => item.repair.status !== 'เสร็จสิ้น' && item.repair.status !== 'ยกเลิก')
     .sort((a, b) => getRepairAgeDays(b.repair) - getRepairAgeDays(a.repair))
     .slice(0, 4);
 
@@ -799,8 +904,8 @@ function renderAdminList(elId, items, emptyText) {
       <div class="admin-item" onclick="showDetail(${i})">
         <span class="admin-dot" style="background:${statusColor(r.status)}"></span>
         <div class="admin-main">
-          <div class="admin-title">${place}</div>
-          <div class="admin-meta">${meta}</div>
+          <div class="admin-title">${esc(place)}</div>
+          <div class="admin-meta">${esc(meta)}</div>
         </div>
         <div class="admin-age">${ageText}</div>
       </div>`;
@@ -831,6 +936,11 @@ function parseRepairDate(value) {
   return isNaN(d.getTime()) ? null : d;
 }
 
+function formatThaiDate(value) {
+  const d = parseRepairDate(value);
+  return d ? d.toLocaleString('th-TH', { dateStyle:'medium', timeStyle:'short' }) : '-';
+}
+
 function openRepairList(mode) {
   historyMode = mode || 'all';
   goPage('history');
@@ -841,10 +951,37 @@ function getFilteredRepairs() {
   return repairs
     .map((repair, index) => ({ repair, index }))
     .filter(item => {
-      if (historyMode === 'pending') return item.repair.status !== 'เสร็จสิ้น';
+      if (historyMode === 'pending') return item.repair.status !== 'เสร็จสิ้น' && item.repair.status !== 'ยกเลิก';
       if (historyMode === 'done') return item.repair.status === 'เสร็จสิ้น';
       return true;
-    });
+    })
+    .filter(item => matchesSearch(item.repair));
+}
+
+// ── ค้นหางาน: หลายคำคั่นด้วยเว้นวรรค = ต้องเจอครบทุกคำ (ไม่สนตัวพิมพ์เล็ก/ใหญ่) ──
+let historySearchTimer = null;
+function searchTerms() {
+  const el = document.getElementById('historySearch');
+  return el ? el.value.trim().toLowerCase().split(/\s+/).filter(Boolean) : [];
+}
+function matchesSearch(r) {
+  const terms = searchTerms();
+  if (!terms.length) return true;
+  const d = parseRepairDate(r.submitted_at);
+  const hay = [r.repair_id, r.reporter_name, r.department, r.phone, r.email, r.supervisor,
+    r.building, r.location, r.category, r.description, r.note, r.status,
+    d ? localYmd(d) : '', d ? formatThaiDate(r.submitted_at) : ''].join(' ').toLowerCase();
+  return terms.every(t => hay.includes(t));
+}
+function onHistorySearch() {
+  const el = document.getElementById('historySearch');
+  document.getElementById('historySearchClear').style.display = el.value ? 'block' : 'none';
+  clearTimeout(historySearchTimer);
+  historySearchTimer = setTimeout(renderHistory, 200);
+}
+function clearHistorySearch() {
+  const el = document.getElementById('historySearch');
+  el.value = ''; onHistorySearch(); el.focus();
 }
 
 function getHistoryTitle() {
@@ -870,17 +1007,12 @@ function getHistoryEmptyText() {
 // ════════════════════════════════════════════
 function showDetail(i) {
   const r = repairs[i];
-  function getDriveImgUrl(url) {
-  if (!url) return '';
-  const m = url.match(/[-\w]{25,}/);
-  if (m) return 'https://lh3.googleusercontent.com/d/' + m[0];
-  return url.replace('open?id=','uc?id=');
-}
+  if (!r) return;
 
-const imgHtml = r.image_url
-  ? `<img src="${getDriveImgUrl(r.image_url)}" class="modal-img"
-         onerror="this.src='';this.style.display='none'">`
-  : '<p style="color:var(--gray);font-size:13px">ไม่มีรูปภาพ</p>';
+  const imgHtml = r.image_url
+    ? `<a href="${esc(r.image_url)}" target="_blank" rel="noopener"><img src="${esc(r.image_url)}" class="modal-img" alt="รูปแจ้งซ่อม"
+         onerror="this.style.display='none';this.parentNode.insertAdjacentHTML('afterend','<p style=&quot;color:var(--gray);font-size:13px&quot;>โหลดรูปไม่ได้</p>')"></a>`
+    : '<p style="color:var(--gray);font-size:13px">ไม่มีรูปภาพ</p>';
 
   const adminHtml = currentUser.role === 'admin' ? `
     <div class="detail-section">
@@ -889,26 +1021,38 @@ const imgHtml = r.image_url
         ${['รอดำเนินการ','กำลังดำเนินการ','เสร็จสิ้น','ยกเลิก']
           .map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}
       </select>
-      <input type="text" id="modalNote" placeholder="หมายเหตุ" value="${r.note||''}" style="margin-bottom:8px">
-      <button class="btn btn-primary btn-sm" onclick="doUpdateStatus('${r.repair_id}',${i})">💾 บันทึก</button>
+      <input type="text" id="modalNote" placeholder="หมายเหตุ" value="${esc(r.note||'')}" style="margin-bottom:8px">
+      <button class="btn btn-primary btn-sm" onclick="doUpdateStatus(${i})">💾 บันทึก</button>
     </div>` : '';
+
+  const row = (k, val) => `<div class="detail-row"><span class="detail-key">${k}</span><span class="detail-val">${esc(val)}</span></div>`;
 
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-section">
+      <div class="detail-section-title">สถานะ</div>
+      ${row('รหัส:', r.repair_id)}
+      ${row('สถานะ:', r.status)}
+      ${row('วันที่แจ้ง:', formatThaiDate(r.submitted_at))}
+      ${r.finished_at ? row('วันที่เสร็จ:', formatThaiDate(r.finished_at)) : ''}
+      ${r.note ? row('หมายเหตุ:', r.note) : ''}
+      <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="openRepairPdf(${i})">📄 ใบแจ้งซ่อม (PDF)</button>
+    </div>
+    <div class="detail-section">
       <div class="detail-section-title">ข้อมูลผู้แจ้ง</div>
-      <div class="detail-row"><span class="detail-key">ผู้แจ้ง:</span><span class="detail-val">${r.reporter_name}</span></div>
-      <div class="detail-row"><span class="detail-key">เบอร์ติดต่อ:</span><span class="detail-val">${r.phone}</span></div>
-      <div class="detail-row"><span class="detail-key">หัวหน้าหน่วยงาน:</span><span class="detail-val">${r.supervisor||'-'}</span></div>
+      ${row('ผู้แจ้ง:', r.reporter_name)}
+      ${row('เบอร์ติดต่อ:', r.phone)}
+      ${row('หัวหน้าหน่วยงาน:', r.supervisor||'-')}
+      ${r.department ? row('หน่วยงาน:', r.department) : ''}
     </div>
     <div class="detail-section">
       <div class="detail-section-title">สถานที่</div>
-      <div class="detail-row"><span class="detail-key">อาคาร:</span><span class="detail-val">${r.building}</span></div>
-      <div class="detail-row"><span class="detail-key">ห้อง/ชั้น:</span><span class="detail-val">${r.location||'-'}</span></div>
+      ${row('อาคาร:', r.building)}
+      ${row('ห้อง/ชั้น:', r.location||'-')}
     </div>
     <div class="detail-section">
       <div class="detail-section-title">รายละเอียดการแจ้งซ่อม</div>
-      <div class="detail-row"><span class="detail-key">รายการ:</span><span class="detail-val">${r.category}</span></div>
-      <div class="detail-row"><span class="detail-key">รายละเอียด:</span><span class="detail-val">${r.description}</span></div>
+      ${row('รายการ:', r.category)}
+      <div class="detail-row"><span class="detail-key">รายละเอียด:</span><span class="detail-val" style="white-space:pre-wrap">${esc(r.description)}</span></div>
     </div>
     <div class="detail-section">
       <div class="detail-section-title">รูปภาพ</div>
@@ -918,15 +1062,46 @@ const imgHtml = r.image_url
   openModal('detailModal');
 }
 
-async function doUpdateStatus(repairId, idx) {
+// เปิด/ดาวน์โหลดใบแจ้งซ่อม PDF (server สร้างจากข้อมูลล่าสุด)
+async function openRepairPdf(i) {
+  const r = repairs[i];
+  if (!r) return;
+  // เปิดหน้าต่างไว้ก่อน (กันเบราว์เซอร์บล็อก pop-up) แล้วค่อยใส่ PDF เมื่อสร้างเสร็จ
+  let w = null;
+  try { w = window.open('', '_blank'); if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">กำลังสร้างใบแจ้งซ่อม...</p>'); } catch(e) { w = null; }
+  showLoading('กำลังสร้าง PDF...');
+  try {
+    const res = await api({ action: 'getRepairPdf', repair_id: r.repair_id });
+    hideLoading();
+    if (!res.success) { if (w) w.close(); return toast(res.message || 'สร้าง PDF ไม่สำเร็จ', 5000); }
+    const bin = atob(res.pdf), bytes = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    if (w && !w.closed) {
+      w.location.href = url;
+    } else {
+      const a = document.createElement('a');
+      a.href = url; a.download = res.filename || 'repair.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch(e) {
+    hideLoading();
+    if (w) w.close();
+    if (e.message !== 'unauthorized') toast('สร้าง PDF ไม่ได้ (' + e.message + ')', 8000);
+  }
+}
+
+async function doUpdateStatus(i) {
+  const r = repairs[i];
   const status = document.getElementById('modalStatus').value;
   const note   = document.getElementById('modalNote').value;
   showLoading('กำลังบันทึก...');
   try {
-    const r = await api({ action:'updateStatus', repair_id:repairId, status, note });
-    if (r.success) { toast('บันทึกสำเร็จ'); closeModal('detailModal'); loadRepairs(); }
-    else toast(r.message || 'บันทึกไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+    const res = await api({ action:'updateStatus', repair_id:r.repair_id, status, note });
+    if (res.success) { toast('บันทึกสำเร็จ'); closeModal('detailModal'); loadRepairs(); }
+    else toast(res.message || 'บันทึกไม่สำเร็จ');
+  } catch(e) { if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
@@ -936,14 +1111,11 @@ async function confirmDone(i) {
   if (!confirm(`ยืนยันว่างานซ่อม "${r.category}" ที่ ${r.building} เสร็จแล้ว?\n\nเวลา: ${now}`)) return;
   showLoading('กำลังบันทึก...');
   try {
-    const res = await api({
-      action: 'updateStatus', repair_id: r.repair_id,
-      status: 'เสร็จสิ้น',
-      note: 'ผู้แจ้งยืนยันซ่อมเสร็จแล้ว เมื่อ ' + now
-    });
+    const res = await api({ action: 'updateStatus', repair_id: r.repair_id, status: 'เสร็จสิ้น',
+      note: 'ผู้แจ้งยืนยันซ่อมเสร็จแล้ว เมื่อ ' + now });
     if (res.success) { toast('✅ บันทึกเรียบร้อย'); loadRepairs(); }
     else toast(res.message || 'บันทึกไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
@@ -962,28 +1134,24 @@ function showEditProfile() {
 }
 
 async function doUpdateProfile() {
+  const newPass = document.getElementById('editNewPass').value;
+  if (newPass && newPass.length < 6) return toast('Password ต้องมีอย่างน้อย 6 ตัว');
   showLoading('กำลังบันทึก...');
-  const updates = {
-    action: 'updateUser', username: currentUser.username,
-    fullname:   v('editName'),       email:      v('editEmail'),
-    department: v('editDept'),       phone:      v('editPhone'),
-    supervisor: v('editSupervisor'), newPassword: v('editNewPass') || undefined
-  };
   try {
-    const r = await api(updates);
+    const r = await api({
+      action: 'updateUser',
+      fullname:   v('editName'),       email:      v('editEmail'),
+      department: v('editDept'),       phone:      v('editPhone'),
+      supervisor: v('editSupervisor'), newPassword: newPass
+    });
     if (r.success) {
-      Object.assign(currentUser, {
-        fullname: updates.fullname, email: updates.email,
-        department: updates.department, phone: updates.phone,
-        supervisor: updates.supervisor
-      });
-      localStorage.setItem('repairUser', JSON.stringify(currentUser));
-      const nameEl2 = document.getElementById('homeName');
-      if (nameEl2) nameEl2.textContent = currentUser.fullname || currentUser.username || '';
-      set('homeDept', currentUser.department);
+      currentUser = r.user;
+      saveSession();
+      renderUserInfo();
+      prefillReport();
       toast('บันทึกสำเร็จ'); closeModal('editModal');
     } else toast(r.message || 'บันทึกไม่สำเร็จ');
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { if (e.message !== 'unauthorized') toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
   hideLoading();
 }
 
@@ -998,24 +1166,22 @@ function goPage(name) {
   if (bn) bn.classList.add('active');
   const titles = { home:'ระบบแจ้งซ่อม', report:'แจ้งซ่อม', history:'ประวัติ' };
   document.getElementById('topbarTitle').textContent = titles[name] || 'ระบบแจ้งซ่อม';
+  const app = document.getElementById('appScreen');
+  if (app) app.scrollTop = 0;
   window.scrollTo(0, 0);
 }
 
 function showScreen(id) {
   hideAllPasswords();
-  // ซ่อนทุก screen ก่อน
   document.querySelectorAll('.screen').forEach(s => {
     s.classList.remove('active');
     s.style.display = 'none';
   });
-  // แสดงเฉพาะ screen ที่ต้องการ
   const target = document.getElementById(id);
   if (target) {
     target.classList.add('active');
-    target.style.display = id === 'loginScreen' ? 'flex' :
-                           id === 'appScreen'   ? 'block' : 'block';
+    target.style.display = id === 'loginScreen' ? 'flex' : 'block';
   }
-  // ซ่อน/แสดง bottomnav
   const bnav = document.getElementById('bottomNav');
   if (bnav) bnav.style.display = id === 'appScreen' ? 'flex' : 'none';
 }
@@ -1023,9 +1189,9 @@ function showScreen(id) {
 function showLogoutMenu() {
   const u = currentUser;
   document.getElementById('profileInfo').innerHTML = `
-    <div style="font-size:16px;font-weight:700">${u.fullname || u.username}</div>
-    <div style="font-size:12px;color:var(--gray)">${u.email || ''}</div>
-    <div style="font-size:12px;color:var(--gray)">${u.department || ''}</div>`;
+    <div style="font-size:16px;font-weight:700">${esc(u.fullname || u.username)}</div>
+    <div style="font-size:12px;color:var(--gray)">${esc(u.email || '')}</div>
+    <div style="font-size:12px;color:var(--gray)">${esc(u.department || '')}</div>`;
   openModal('logoutModal');
 }
 
@@ -1060,13 +1226,14 @@ function setupPasswordEyes() {
   });
 }
 
+// ซ่อนรหัสผ่านกลับทุกช่อง (เช่น ตอนออกจากหน้าจอ)
 function hideAllPasswords() {
   document.querySelectorAll('.pw-wrap input').forEach(i => { i.type = 'password'; });
   document.querySelectorAll('.pw-eye').forEach(b => { b.innerHTML = EYE_OPEN; b.setAttribute('aria-pressed', 'false'); });
 }
 
 // ════════════════════════════════════════════
-//  ลืมรหัสผ่าน (Apps Script: forgotPassword / checkResetToken / resetPassword)
+//  ลืมรหัสผ่าน
 // ════════════════════════════════════════════
 function openForgot() {
   set('forgotId', v('loginUser'));
@@ -1084,10 +1251,16 @@ async function doForgot() {
   try {
     const r = await api({ action: 'forgotPassword', identifier: id });
     const box = document.getElementById('forgotDone');
-    if (r.success) { box.textContent = r.message; box.style.display = 'block'; }
-    else { toast(r.message || 'ส่งไม่สำเร็จ'); btn.disabled = false; }
-  } catch(e) { toast('เชื่อมต่อไม่ได้'); btn.disabled = false; }
+    if (r.success) {
+      box.textContent = r.message;
+      box.style.display = 'block';
+    } else {
+      toast(r.message || 'ส่งไม่สำเร็จ');
+      btn.disabled = false;
+    }
+  } catch(e) { toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); btn.disabled = false; }
   hideLoading();
+  // กันกดซ้ำรัว ๆ — เปิดปุ่มอีกครั้งหลัง 60 วินาที
   setTimeout(() => { btn.disabled = false; }, 60000);
 }
 
@@ -1102,7 +1275,7 @@ async function openReset(token) {
   try {
     const r = await api({ action: 'checkResetToken', reset_token: token });
     if (r.success) {
-      info.textContent = 'ตั้งรหัสผ่านใหม่สำหรับบัญชี ' + r.username;
+      info.innerHTML = 'ตั้งรหัสผ่านใหม่สำหรับบัญชี <b>' + esc(r.username) + '</b>';
       document.getElementById('resetForm').style.display = 'block';
       document.getElementById('resetPass').focus();
     } else {
@@ -1110,7 +1283,7 @@ async function openReset(token) {
       document.getElementById('resetBack').style.display = 'block';
     }
   } catch(e) {
-    info.textContent = 'เชื่อมต่อไม่ได้ กรุณาลองใหม่';
+    info.textContent = 'เชื่อมต่อ server ไม่ได้ (' + e.message + ')';
     document.getElementById('resetBack').style.display = 'block';
   }
 }
@@ -1126,14 +1299,14 @@ async function doReset() {
     if (r.success) {
       set('resetPass', ''); set('resetPass2', '');
       resetTokenValue = '';
-      localStorage.removeItem('repairUser');
-      currentUser = null;
       set('loginUser', r.username || '');
+      try { localStorage.removeItem(STORE_KEY); } catch(e) {}
+      authToken = null; currentUser = null;
       alert('✅ ตั้งรหัสผ่านใหม่เรียบร้อย\nกรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่');
       showScreen('loginScreen');
       document.getElementById('loginPass').focus();
     } else toast(r.message || 'บันทึกไม่สำเร็จ', 5000);
-  } catch(e) { hideLoading(); toast('เชื่อมต่อไม่ได้'); }
+  } catch(e) { hideLoading(); toast('เชื่อมต่อ server ไม่ได้ (' + e.message + ')', 8000); }
 }
 
 function leaveReset() {
@@ -1147,12 +1320,16 @@ function leaveReset() {
 // ════════════════════════════════════════════
 function v(id) { return document.getElementById(id)?.value?.trim() || ''; }
 function set(id, val) { const el = document.getElementById(id); if (el) el.value = val; }
-function setText(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+function setTextContent(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+}
 
 function toast(msg, dur=2500) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), dur);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), dur);
 }
 
 function showLoading(msg='กำลังโหลด...') {
@@ -1163,19 +1340,19 @@ function hideLoading() { document.getElementById('loadingOverlay').classList.rem
 
 function openModal(id) {
   document.getElementById(id).classList.add('show');
-  // ล็อก scroll พื้นหลัง
   document.getElementById('app-wrapper').style.overflow = 'hidden';
 }
 function closeModal(id) {
+  if (id === 'editModal') hideAllPasswords();
   document.getElementById(id).classList.remove('show');
-  // คืน scroll พื้นหลัง
   document.getElementById('app-wrapper').style.overflow = '';
   if (document.getElementById('appScreen'))
     document.getElementById('appScreen').style.overflow = 'auto';
 }
 
 function showConfirm(title, msg, cb) {
-  if (confirm(title + '\n' + msg)) cb();
+  alert(title + '\n' + msg);
+  cb();
 }
 
 function statusColor(s) {
@@ -1202,15 +1379,29 @@ function previewImage(input) {
     const reader = new FileReader();
     reader.onload = e => { preview.src = e.target.result; preview.classList.add('show'); };
     reader.readAsDataURL(input.files[0]);
+  } else {
+    preview.classList.remove('show');
   }
 }
 
-function toBase64(file) {
-  return new Promise((res, rej) => {
-    const reader = new FileReader();
-    reader.onload = () => res(reader.result.split(',')[1]);
-    reader.onerror = rej;
-    reader.readAsDataURL(file);
+// ย่อรูปก่อนอัปโหลด (ด้านยาวสุด 1600px, JPEG) — รูปจากมือถือมักใหญ่ 3–10 MB
+function resizeImage(file, maxSide = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale);
+      c.height = Math.round(img.height * scale);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', quality).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('ไฟล์รูปไม่ถูกต้อง')); };
+    img.src = url;
   });
 }
 </script>
