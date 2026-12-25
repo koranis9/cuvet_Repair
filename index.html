@@ -117,6 +117,10 @@
   select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23757575' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
   .form-section{background:white;border-radius:12px;padding:16px;margin-bottom:14px;border:0.5px solid var(--border)}
   .form-section-title{font-size:13px;font-weight:700;color:var(--primary);margin-bottom:12px}
+  .form-section.sec-place{background:#F1F8E9;border:1px solid #C5E1A5;border-left:5px solid #43A047}
+  .form-section.sec-place .form-section-title{color:#2E7D32}
+  .form-section.sec-detail{background:#FFF8E1;border:1px solid #FFE0B2;border-left:5px solid #FB8C00}
+  .form-section.sec-detail .form-section-title{color:#E65100}
   .img-preview{width:100%;max-height:180px;object-fit:cover;border-radius:8px;display:none;margin-top:8px}
   .img-preview.show{display:block}
 
@@ -385,8 +389,8 @@
       <div class="form-group"><label class="form-label">หัวหน้าหน่วยงาน</label>
         <input type="text" id="rSupervisor"></div>
     </div>
-    <div class="form-section">
-      <div class="form-section-title">สถานที่</div>
+    <div class="form-section sec-place">
+      <div class="form-section-title">📍 สถานที่</div>
       <div class="form-group"><label class="form-label">อาคาร <span class="req">*</span></label>
         <select id="rBuilding">
           <option value="">-- เลือกอาคาร --</option>
@@ -399,8 +403,8 @@
       <div class="form-group"><label class="form-label">ห้อง/ชั้น/สถานที่ <span class="req">*</span></label>
         <input type="text" id="rLocation" placeholder="เช่น ชั้น 3 ห้อง 309"></div>
     </div>
-    <div class="form-section">
-      <div class="form-section-title">รายละเอียดการแจ้งซ่อม</div>
+    <div class="form-section sec-detail">
+      <div class="form-section-title">🔧 รายละเอียดการแจ้งซ่อม</div>
       <div class="form-group"><label class="form-label">รายการ <span class="req">*</span></label>
         <select id="rCategory">
           <option value="">-- เลือกรายการ --</option>
@@ -800,12 +804,26 @@ function renderHistory() {
 }
 
 // ── ดาวน์โหลดข้อมูล (admin) — สร้างไฟล์ CSV จากรายการที่โหลดมาแล้ว ไม่ต้องเรียก Apps Script เพิ่ม ──
+// ── จัดกลุ่มชื่ออาคาร: ข้อมูลเก่าพิมพ์ชื่ออาคารเองหลายแบบ → รวมเป็น 5 อาคารหลัก ──
+const BUILDING_GROUPS = [
+  ['อาคาร 60 ปีสัตวแพทยศาสตร์', /60\s*ปี/],
+  ['อาคาร 50 ปีสัตวแพทยศาสตร์', /50\s*ปี/],
+  ['อาคารชัยอัศวรักษ์', /ชัยอัศวรักษ์/],
+  ['อาคารสัตววิทยวิจักษ์ (ตึก รพ.สัตว์เล็ก)', /สัตววิทยวิจักษ์|รพ\.?\s*สัตว์เล็ก|โรงพยาบาลสัตว์เล็ก/],
+  ['อาคารสัตว์ป่วยฉุกเฉิน', /ฉุกเฉิน/],
+];
+const BUILDING_OTHER = 'อื่นๆ / ไม่ระบุ';
+function buildingGroup(name) {
+  const s = String(name || '');
+  for (const [label, re] of BUILDING_GROUPS) if (re.test(s)) return label;
+  return BUILDING_OTHER;
+}
 function fillExportBuildings() {
   const sel = document.getElementById('expBuilding');
   if (!sel) return;
   const keep = sel.value;
-  const names = [...new Set(repairs.map(r => (r.building||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'th'));
-  sel.innerHTML = '<option value="">ทุกอาคาร</option>' + names.map(n => `<option>${n.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</option>`).join('');
+  const names = BUILDING_GROUPS.map(g => g[0]).concat(BUILDING_OTHER);
+  sel.innerHTML = '<option value="">ทุกอาคาร</option>' + names.map(n => `<option>${n}</option>`).join('');
   sel.value = names.includes(keep) ? keep : '';
 }
 
@@ -841,7 +859,7 @@ function exportRepairs() {
     if (from && (!ymd || ymd < from)) return false;
     if (to && (!ymd || ymd > to)) return false;
     if (status && r.status !== status) return false;
-    if (building && (r.building||'').trim() !== building) return false;
+    if (building && buildingGroup(r.building) !== building) return false;
     return true;
   });
   if (!rows.length) { toast('ไม่มีข้อมูลตามเงื่อนไขที่เลือก'); return; }
@@ -849,7 +867,7 @@ function exportRepairs() {
   const cols = [
     ['รหัสแจ้งซ่อม','repair_id'], ['วันที่แจ้ง', r => localYmdHm(r.submitted_at)], ['สถานะ','status'],
     ['ผู้แจ้ง','reporter_name'], ['หน่วยงาน','department'], ['โทรศัพท์','phone'], ['อีเมล','email'],
-    ['หัวหน้างาน','supervisor'], ['อาคาร','building'], ['สถานที่/ห้อง','location'], ['ประเภทงาน','category'],
+    ['หัวหน้างาน','supervisor'], ['อาคาร (กลุ่ม)', r => buildingGroup(r.building)], ['อาคาร (ตามที่กรอก)','building'], ['สถานที่/ห้อง','location'], ['ประเภทงาน','category'],
     ['รายละเอียด','description'], ['หมายเหตุ','note'], ['ลิงก์รูป','image_url'],
   ];
   const lines = [cols.map(c => csvCell(c[0])).join(',')];
